@@ -27,22 +27,26 @@ const C = {
 
 // --- Prizes -------------------------------------------------------------------
 // Art. 5.2: percentatges de repartiment segons places premiades
-const SPLITS = { 1:[1], 2:[.65,.35], 3:[.5,.3,.2], 4:[.45,.27,.18,.1], 5:[.4,.25,.17,.11,.07] };
+const SPLITS = {
+  1:[1], 2:[.65,.35], 3:[.5,.3,.2], 4:[.45,.27,.18,.1], 5:[.4,.25,.17,.11,.07],
+  6:[.36,.23,.16,.11,.08,.06], 7:[.34,.21,.15,.11,.08,.06,.05], 8:[.32,.2,.14,.11,.08,.06,.05,.04],
+  9:[.3,.2,.14,.1,.08,.06,.05,.04,.03], 10:[.29,.19,.14,.1,.08,.06,.05,.04,.03,.02],
+  11:[.28,.18,.13,.1,.08,.06,.05,.04,.03,.03,.02], 12:[.27,.17,.13,.1,.08,.06,.05,.04,.03,.03,.02,.02],
+};
 // Art. 5.1: places premiades segons el total d'entrades (buy-ins + recompres)
-function paidByEntries(e) { if(e<=7)return 1; if(e<=14)return 2; if(e<=22)return 3; if(e<=30)return 4; return 5; }
+function paidByEntries(e) {
+  if(e<=7)return 1; if(e<=14)return 2; if(e<=22)return 3; if(e<=30)return 4; if(e<=39)return 5; if(e<=49)return 6;
+  if(e<=59)return 7; if(e<=69)return 8; if(e<=79)return 9; if(e<=89)return 10; if(e<=99)return 11; return 12;
+}
 const f2 = n => Math.round(n * 100) / 100;
 const num = x => { const v = parseFloat(x); return isNaN(v) ? 0 : v; };
 // Tot en euros ENTERS (el pagament es en efectiu des d'un pot)
 function prizeList(net, np, splits) {
+  // Art. 5.2: cada premi s'arrodoneix a l'euro i la diferencia va al primer classificat
   const sp = splits || SPLITS[np] || SPLITS[1];
   const total = Math.round(net);
-  const raw = sp.map(x => total * x);
-  const arr = raw.map(x => Math.floor(x + 1e-9));
-  let left = total - arr.reduce((a, b) => a + b, 0);
-  const ord = raw.map((x, i) => ({i: i, r: x - Math.floor(x + 1e-9)})).sort((a, b) => b.r - a.r || a.i - b.i);
-  let k = 0;
-  while(left > 0) { arr[ord[k % ord.length].i] += 1; left--; k++; }
-  arr.sort((a, b) => b - a);
+  const arr = sp.map(x => Math.round(total * x));
+  arr[0] = total - arr.slice(1).reduce((a, b) => a + b, 0);
   return arr;
 }
 // Art. 5 + Art. 2: el pot es reparteix entre els premiats un cop descomptats els desperfectes
@@ -72,7 +76,7 @@ function buildPayouts(fp, finalists, money, isBounty, mode, buyIn) {
   fp.forEach(p => { pay[p.name] = {name: p.name, emoji: p.emoji, prize: 0, bounty: isBounty ? Math.round(p.cashed || 0) : 0, extra: 0}; });
   finalists.forEach((f, i) => { if(pay[f.name]) pay[f.name].prize = money.prizes[i] || 0; });
   const bountyCash = Object.keys(pay).reduce((a, n) => a + pay[n].bounty, 0);
-  const leftover = potCash - (money.net + money.dmg + (money.fee || 0) + bountyCash);
+  const leftover = potCash - (money.net + money.dmg + (money.fee || 0) + (money.trophy || 0) + bountyCash);
   let keep = 0;
   const m = mode || "winner";
   if(leftover > 0) {
@@ -92,8 +96,8 @@ function seasonOf(dateStr) {
   const year = y - 2024, season = m <= 6 ? 1 : 2;
   return {year, season, label:`Any ${year} - Temporada ${season}`, short:`A${year}-T${season}`};
 }
-const MEDALS = ["1r","2n","3r","4t","5e"];
-const MCOL   = [C.gold, "#94a3b8", "#cd7c2e", C.muted, C.muted];
+const MEDALS = ["1r","2n","3r","4t","5e","6e","7e","8e","9e","10e","11e","12e"];
+const MCOL   = [C.gold, "#94a3b8", "#cd7c2e"].concat(Array(9).fill(C.muted));
 const fmt_t  = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
 
 // --- Formats -----------------------------------------------------------------
@@ -243,12 +247,12 @@ const EV_SLOTS = [
    desc:"2 EUR - recompra 2 EUR fins al nivell 6 - 500 fitxes",
    spec:[[6,10,20],[6,20,40],[6,25,50],[6,30,60],[6,40,80],[6,50,100],[6,150,300],[6,250,500],[4,400,800],[4,500,1000],[4,750,1500],[2,1000,2000],[2,1500,3000],[2,2500,5000]]},
   {id:"hu", kind:"hu", name:"Heads-Up Eliminatori", short:"Heads-Up", emoji:"🥊", color:"#7c3aed", time:"19:00 - 20:30", startH:19,
-   buyIn:5, rebuyCost:0, chips:1000, maxT:2, lateLvl:0, tableFeePct:0,
-   desc:"5 EUR - sense recompres - quadre eliminatori - premia 1r, 2n i 3r",
+   buyIn:5, rebuyCost:0, chips:500, maxT:2, lateLvl:0, tableFeePct:0,
+   desc:"5 EUR - 500 fitxes - sense recompres - quadre eliminatori - premia 1r, 2n i 3r",
    spec:[[2,10,20],[2,15,30],[2,25,50],[2,50,100],[2,75,150],[2,100,200],[2,150,300]]},
   {id:"main", kind:"std", name:"Main Event (9-MAX)", short:"Main Event", emoji:"🏆", color:"#dc2626", time:"des de les 21:00", startH:21,
-   buyIn:10, rebuyCost:5, chips:1500, maxT:9, lateLvl:6, tableFeePct:0.4,
-   desc:"10 EUR o tiquet - recompra 5 EUR fins al nivell 6 (40% per a la taula)",
+   buyIn:10, rebuyCost:10, chips:1500, maxT:9, lateLvl:6, tableFeePct:0, trophy:20,
+   desc:"10 EUR o tiquet - recompra 10 EUR fins al nivell 6 - tot el pot va als premis",
    spec:[[20,5,10],[20,10,20],[20,15,30],["B",10],[20,25,50],[20,40,80],[20,50,100],["B",10],[20,75,150],[20,100,200],[18,200,400],[18,250,500],[18,400,800],[16,500,1000],["B",30],[16,750,1500],[16,1000,2000],[14,1500,3000],[14,2000,4000],[14,2500,5000],[12,4000,8000],[12,5000,10000],[12,10000,20000]]},
 ];
 const evSlotOf = id => EV_SLOTS.find(x => x.id === id);
@@ -271,11 +275,12 @@ function sessionMoney(s) {
   const cashIn = pl.reduce((a, p) => a + playerSpent(p, s), 0) + (s.extraPot || 0);
   const rebuysN = pl.reduce((a, p) => a + (p.rebuys || 0), 0);
   const fee = Math.round(rebuysN * rc * (s.tableFeePct || 0));
-  const pot = Math.round((cashIn - fee) * (1 - (s.bountyR || 0)));
+  const trophy = Math.min(Math.max(Math.round(s.trophy || 0), 0), Math.max(0, cashIn - fee));
+  const pot = Math.round((cashIn - fee - trophy) * (1 - (s.bountyR || 0)));
   const dmg = Math.min(Math.max(Math.round(num(s.damages)), 0), pot);
   const net = pot - dmg;
   const np = s.fixedNp || paidByEntries(entries);
-  return {entries, cashIn, fee, pot, dmg, net, np, prizes: prizeList(net, np, s.splits || null)};
+  return {entries, cashIn, fee, trophy, pot, dmg, net, np, prizes: prizeList(net, np, s.splits || null)};
 }
 // Seient per a un jugador que s'inscriu tard: la taula amb menys gent que tingui lloc
 function seatPlayer(tables, p, maxT) {
@@ -288,7 +293,7 @@ function seatPlayer(tables, p, maxT) {
   return nt;
 }
 function newEvPlayer(pp, s) {
-  return {id: pp.id, name: pp.nick || pp.name, emoji: pp.emoji, active: true, rebuys: 0, bounty: 0, cashed: 0, buyIn: s.buyIn, pendingR: false, ticket: false};
+  return {id: pp.id, name: pp.name, emoji: pp.emoji, active: true, rebuys: 0, bounty: 0, cashed: 0, buyIn: s.buyIn, pendingR: false, ticket: false};
 }
 function createEvSession(slot) {
   const blinds = evBlinds(slot);
@@ -296,7 +301,7 @@ function createEvSession(slot) {
   return {
     id: Date.now(), name: EV_NAME + " - " + slot.short, date: today,
     fmtId: "normal", fmtLabel: slot.short, fmtEmoji: slot.emoji, fmtColor: slot.color,
-    buyIn: slot.buyIn, rebuyCost: slot.rebuyCost, tableFeePct: slot.tableFeePct, extraPot: 0, chips: slot.chips,
+    buyIn: slot.buyIn, rebuyCost: slot.rebuyCost, tableFeePct: slot.tableFeePct, trophy: slot.trophy || 0, extraPot: 0, chips: slot.chips,
     bountyR: 0, bPH: 0, bountyPoolTotal: 0, mystPool: [], prizes: null, prizesOut: false,
     maxT: slot.maxT, freeze: slot.lateLvl > 0, freezeLvl: 99, freezeIdx: evFreezeIdx(blinds, slot.lateLvl), lateLvl: slot.lateLvl,
     players: [], tables: [], blinds, curLvl: 0, timeLeft: blinds[0].mins * 60, running: false, rebuyOpen: true, killFeed: [],
@@ -384,12 +389,78 @@ function huCurrentRound(br) {
   return br.rounds.length - 1;
 }
 
-// ---- Pantalla de retransmissio (fons blanc, estil torneig professional) --------------------------------
+// ---- Quadre eliminatori visual (columnes per ronda amb connectors) ---------------------------------------------
+function BracketView({br, players, baseH, fs, canEdit, onWin, light}) {
+  const T = light
+    ? {ink:"#111827", mute:"#6b7280", line:"#9ca3af", box:"#f8fafc", boxLine:"#d1d5db", win:"#15803d", head:"#b91c1c"}
+    : {ink:C.text, mute:C.muted, line:C.muted, box:C.bg2, boxLine:C.border, win:C.green, head:C.gold};
+  const nameOf = id => { const p = players.find(x => x.id === id); return p ? p.name : ""; };
+  const rounds = br.rounds;
+  const rowH = Math.max(14, Math.floor(baseH * 0.36));
+  const colW = Math.max(110, Math.round(fs * 11));
+  return (
+    <div style={{display:"flex",alignItems:"flex-start",overflowX:"auto",paddingBottom:6}}>
+      {rounds.map((r, ri) => {
+        const h = baseH * Math.pow(2, ri);
+        return (
+          <div key={ri} style={{display:"flex",flexDirection:"column",width:colW,marginRight:28,flexShrink:0}}>
+            <div style={{fontSize:Math.max(9, fs - 3),letterSpacing:1,fontWeight:800,color:T.head,textTransform:"uppercase",marginBottom:4,whiteSpace:"nowrap"}}>{huRoundName(br, ri)}</div>
+            {r.map((m, mi) => (
+              <div key={mi} style={{height:h,position:"relative",display:"flex",alignItems:"center"}}>
+                {ri > 0 && <div style={{position:"absolute",left:-14,top:"50%",width:14,height:1,background:T.line}} />}
+                <div style={{width:"100%",background:T.box,border:"1px solid " + T.boxLine,borderRadius:8,overflow:"hidden"}}>
+                  {[m.a, m.b].map((id, k) => {
+                    const won = !!m.w && m.w === id; const lost = !!m.w && m.w !== id;
+                    return (
+                      <div key={k} style={{height:rowH,display:"flex",alignItems:"center",gap:4,padding:"0 6px",borderTop:k === 1 ? "1px solid " + T.boxLine : "none"}}>
+                        <span style={{flex:1,minWidth:0,fontSize:fs,fontWeight:won ? 800 : 600,color:won ? T.win : (lost ? T.mute : T.ink),textDecoration:lost ? "line-through" : "none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{id ? nameOf(id) : (m.bye && k === 1 ? "BYE" : "")}</span>
+                        {canEdit && id && m.a && m.b && !m.w && <button onClick={()=>onWin(ri, mi, id)} style={{background:T.win,color:"#fff",border:"none",borderRadius:5,fontSize:Math.max(9, fs - 3),padding:"2px 6px",cursor:"pointer",fontWeight:700}}>✓</button>}
+                        {canEdit && won && !m.bye && <button onClick={()=>onWin(ri, mi, null)} style={{background:"none",border:"none",color:T.mute,fontSize:Math.max(9, fs - 3),cursor:"pointer"}}>↺</button>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {ri < rounds.length - 1 && <div style={{position:"absolute",right:-14,top:"50%",width:14,height:1,background:T.line}} />}
+                {ri < rounds.length - 1 && <div style={{position:"absolute",right:-14,top:mi % 2 === 0 ? "50%" : 0,width:1,height:"50%",background:T.line}} />}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- Pantalla de retransmissio: fons blanc, fixa (sense scroll), pensada per a una tele -----------------------------
 function TvDisplay({s, evName, onClose}) {
   const [now, setNow] = useState(Date.now());
+  const [fsOn, setFsOn] = useState(false);
+  const [fsMsg, setFsMsg] = useState(null);
+  const rootRef = useRef(null);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  const T = {bg:"#ffffff", ink:"#111827", mute:"#6b7280", line:"#e5e7eb", card:"#f8fafc", red:"#b91c1c", green:"#15803d", gold:"#b45309"};
-  if(!s) return <div style={{minHeight:"100vh",background:T.bg,color:T.ink,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif"}}>Torneig no iniciat<button onClick={onClose} style={{marginLeft:16}}>Tornar</button></div>;
+  useEffect(() => {
+    const f = () => setFsOn(!!(document.fullscreenElement || document.webkitFullscreenElement));
+    document.addEventListener("fullscreenchange", f); document.addEventListener("webkitfullscreenchange", f);
+    return () => { document.removeEventListener("fullscreenchange", f); document.removeEventListener("webkitfullscreenchange", f); };
+  }, []);
+  const noFs = "Aquest navegador no permet la pantalla completa dins d'aquesta pagina. Prova F11 (ordinador) o obre l'app en una pestanya propia.";
+  const toggleFs = () => {
+    try {
+      const d = document;
+      if(d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      const el = rootRef.current || d.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if(!req) { setFsMsg(noFs); return; }
+      const pr = req.call(el);
+      if(pr && pr.catch) pr.catch(() => setFsMsg(noFs));
+    } catch(e) { setFsMsg(noFs); }
+  };
+  const T = {bg:"#050b1f", ink:"#f5f1e0", mute:"#9fd8ee", line:"#1d3a8a", card:"#0a1433", red:"#60a5fa", green:"#4ade80", gold:"#f5e6a8"};
+  const W = (typeof window !== "undefined" && window.innerWidth) || 1280;
+  const H = (typeof window !== "undefined" && window.innerHeight) || 720;
+  const land = W >= H * 1.15;
+  const root = {position:"fixed",top:0,left:0,right:0,bottom:0,overflow:"hidden",background:T.bg,color:T.ink,zIndex:1000,fontFamily:"-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif",boxSizing:"border-box",padding:Math.round(Math.min(W, H) * 0.025),display:"flex",flexDirection:"column"};
+  if(!s) return <div ref={rootRef} style={{...root,alignItems:"center",justifyContent:"center",fontSize:24}}>Torneig no iniciat<button onClick={onClose} style={{marginTop:16,padding:"8px 16px",fontSize:16}}>Tancar</button></div>;
   let cl = s;
   if(s.running && s.ts && s.blinds) {
     const el = Math.floor((now - s.ts) / 1000);
@@ -397,7 +468,8 @@ function TvDisplay({s, evName, onClose}) {
   }
   const money = sessionMoney(s);
   const players = s.players || [];
-  const active = players.filter(p => p.active && !p.pendingR).length;
+  const total = players.length;
+  const active = s.kind === "hu" ? total : players.filter(p => p.active && !p.pendingR).length;
   const bl = cl.blinds[Math.min(cl.curLvl, cl.blinds.length - 1)];
   const nx = cl.blinds[cl.curLvl + 1];
   let toBreak = null;
@@ -405,123 +477,181 @@ function TvDisplay({s, evName, onClose}) {
     let acc = cl.timeLeft;
     for(let i = cl.curLvl + 1; i < cl.blinds.length; i++) { if(cl.blinds[i].brk) { toBreak = acc; break; } acc += cl.blinds[i].mins * 60; }
   }
-  const avg = (s.chips && active > 0) ? Math.round((s.chips * money.entries) / active) : 0;
+  const avg = (s.chips && active > 0 && s.kind !== "hu") ? Math.round((s.chips * money.entries) / active) : 0;
   const tables = (s.tables || []).filter(t => t.seats.length > 0).length;
-  const lateTxt = s.rebuyOpen
-    ? (s.lateLvl ? "Registre obert fins al final del nivell " + s.lateLvl : "Registre obert")
-    : "Registre tancat";
+  const lateTxt = s.rebuyOpen ? (s.lateLvl ? "Registre obert fins al final del nivell " + s.lateLvl : "Registre obert") : "Registre tancat";
   const isSat = s.kind === "sat"; const isHu = s.kind === "hu";
   const tickets = Math.floor(money.cashIn / 10);
-  const byId = id => players.find(p => p.id === id);
-  const nameOf = id => { const p = byId(id); return p ? p.name : "-"; };
-  const ord = ["1r","2n","3r","4t","5e","6e","7e"];
-  const big = {fontSize:"clamp(64px,16vw,200px)",fontWeight:900,lineHeight:1,letterSpacing:2,fontFamily:"ui-monospace,Menlo,monospace",color:bl.brk?T.green:(cl.timeLeft<60?T.red:T.ink)};
-  const box = {background:T.card,border:"1px solid " + T.line,borderRadius:18,padding:"18px 22px"};
-  const lab = {fontSize:12,letterSpacing:3,fontWeight:700,color:T.mute,textTransform:"uppercase",marginBottom:6};
-  const num2 = {fontSize:"clamp(30px,6vw,64px)",fontWeight:900,lineHeight:1.05,color:T.ink};
+  const hm = isHu ? sessionMoney({...s, fixedNp:3, splits:[0.5, 0.3, 0.2]}) : money;
+  const prizes = hm.prizes;
+  const nP = prizes.length;
+  const rowsP = nP > 6 ? Math.ceil(nP / 2) : nP;
+  const availP = land ? H * 0.5 : H * 0.22;
+  const fP = Math.max(12, Math.min(H * 0.05, availP / (rowsP * 1.55)));
+  const lab = {fontSize:Math.max(10, H * 0.02),letterSpacing:3,fontWeight:700,color:T.mute,textTransform:"uppercase",marginBottom:4};
+  const box = {background:T.card,border:"1px solid " + T.line,borderRadius:16,padding:Math.round(H * 0.018) + "px " + Math.round(H * 0.026) + "px",overflow:"hidden",minHeight:0};
+  const clockPx = Math.round(Math.min(land ? H * 0.34 : H * 0.17, W * (land ? 0.17 : 0.22)));
+  const blindPx = Math.round(Math.min(land ? H * 0.15 : H * 0.085, W * (land ? 0.085 : 0.12)));
+  const bigNum = Math.round(Math.min(H * 0.1, W * 0.07));
+  const hdr = Math.round(Math.min(H * 0.05, W * 0.035));
+  const tmv = (s.tableMoves && !s.tableMoves.dismissed && (now - s.tableMoves.ts) < 300000) ? s.tableMoves : null;
   return (
-    <div style={{minHeight:"100vh",background:T.bg,color:T.ink,fontFamily:"-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif",padding:"clamp(12px,2.5vw,36px)",boxSizing:"border-box"}}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,borderBottom:"4px solid " + T.red,paddingBottom:12,marginBottom:18}}>
-        <div>
-          <div style={{fontSize:"clamp(11px,1.6vw,16px)",letterSpacing:4,fontWeight:800,color:T.red}}>{evName || "FPAP"}</div>
-          <div style={{fontSize:"clamp(22px,4.2vw,48px)",fontWeight:900,lineHeight:1.1}}>{s.fmtLabel || s.name}</div>
+    <div ref={rootRef} style={root}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,borderBottom:"4px solid " + T.red,paddingBottom:Math.round(H * 0.012),marginBottom:Math.round(H * 0.016),flexShrink:0}}>
+        <div style={{minWidth:0}}>
+          <div style={{fontSize:Math.max(10, H * 0.02),letterSpacing:4,fontWeight:800,color:T.red}}>{evName || "FPAP"}</div>
+          <div style={{fontSize:hdr,fontWeight:900,lineHeight:1.1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.fmtLabel || s.name}</div>
         </div>
-        <div style={{textAlign:"right"}}>
-          <div style={{fontSize:"clamp(20px,3.4vw,40px)",fontWeight:800,fontFamily:"ui-monospace,Menlo,monospace"}}>{new Date(now).toTimeString().slice(0,5)}</div>
-          <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:4}}>
-            <button onClick={()=>{ try { if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } catch(e) {} }} style={{background:T.card,border:"1px solid " + T.line,borderRadius:8,padding:"4px 10px",cursor:"pointer",fontSize:12,color:T.mute}}>Pantalla completa</button>
-            <button onClick={onClose} style={{background:T.card,border:"1px solid " + T.line,borderRadius:8,padding:"4px 10px",cursor:"pointer",fontSize:12,color:T.mute}}>Tancar</button>
+        <div style={{textAlign:"right",flexShrink:0}}>
+          <div style={{fontSize:hdr,fontWeight:800,fontFamily:"ui-monospace,Menlo,monospace"}}>{new Date(now).toTimeString().slice(0,5)}</div>
+          <div style={{display:"flex",gap:6,justifyContent:"flex-end"}}>
+            <button onClick={toggleFs} style={{background:T.card,border:"1px solid " + T.line,borderRadius:8,padding:"3px 9px",cursor:"pointer",fontSize:11,color:T.mute}}>{fsOn ? "Sortir de pantalla completa" : "Pantalla completa"}</button>
+            <button onClick={onClose} style={{background:T.card,border:"1px solid " + T.line,borderRadius:8,padding:"3px 9px",cursor:"pointer",fontSize:11,color:T.mute}}>Tancar</button>
           </div>
         </div>
       </div>
+      {fsMsg && <div style={{fontSize:11,color:T.red,marginBottom:6,flexShrink:0}}>{fsMsg}</div>}
+      {tmv && (
+        <div style={{flexShrink:0,background:"#fef3c7",border:"2px solid #f59e0b",borderRadius:12,padding:"6px 12px",marginBottom:Math.round(H * 0.014),fontSize:Math.max(12, H * 0.028),fontWeight:700,color:"#92400e"}}>
+          MOVIMENT DE TAULES{tmv.msg ? " (" + tmv.msg + ")" : ""}: {tmv.moves.map(m => m.name + " a la Taula " + m.to).join("   |   ")}{tmv.broken.length ? "   |   Es desfa la Taula " + tmv.broken.join(", ") : ""}{tmv.moves.length === 0 && tmv.broken.length === 0 ? " cap canvi" : ""}
+        </div>
+      )}
 
-      {isHu ? (
-        <div>
-          <div style={{...lab,textAlign:"center"}}>{s.bracket ? "Quadre eliminatori - " + huRoundName(s.bracket, huCurrentRound(s.bracket)) : "Inscripcio oberta"}</div>
-          <div style={{textAlign:"center",marginBottom:18}}>
-            <div style={big}>{fmt_t(cl.timeLeft)}</div>
-            <div style={{fontSize:"clamp(22px,4vw,48px)",fontWeight:900,marginTop:6}}>{bl.sb} / {bl.bb}</div>
-            <div style={{fontSize:14,color:T.mute}}>Nivell {bl.level} de {cl.blinds.length}{nx ? " - Proper: " + nx.sb + " / " + nx.bb : ""}</div>
+      <div style={{flex:1,minHeight:0,display:"grid",gap:Math.round(H * 0.02),gridTemplateColumns:land ? (isHu ? "1fr" : "1.5fr 1fr") : "1fr",gridTemplateRows:land ? "1fr" : (isHu ? "auto 1fr" : "auto 1fr")}}>
+        <div style={{...box,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center",...(isHu ? {flexDirection:"row",gap:Math.round(W * 0.03),justifyContent:"center",padding:Math.round(H * 0.012) + "px"} : {})}}>
+          <div>
+            <div style={lab}>{isHu ? (s.bracket ? huRoundName(s.bracket, huCurrentRound(s.bracket)) : "Inscripcio oberta") : (bl.brk ? "Descans" : "Nivell " + bl.level + " de " + cl.blinds.filter(b => !b.brk).length)}</div>
+            <div style={{fontSize:isHu ? Math.round(clockPx * 0.5) : clockPx,fontWeight:900,lineHeight:1,letterSpacing:2,fontFamily:"ui-monospace,Menlo,monospace",color:bl.brk ? T.green : (cl.timeLeft < 60 ? T.red : T.ink)}}>{fmt_t(cl.timeLeft)}</div>
+            {!s.running && <div style={{fontSize:Math.max(12, H * 0.025),color:T.gold,fontWeight:800}}>ATURAT</div>}
           </div>
-          {!s.bracket && (
-            <div style={{...box,textAlign:"center"}}><div style={lab}>Jugadors inscrits</div><div style={num2}>{players.length}</div>
-              <div style={{marginTop:10,fontSize:18}}>{players.map(p => p.name).join("  -  ")}</div></div>
-          )}
-          {s.bracket && (
-            <div style={{display:"flex",gap:14,overflowX:"auto",paddingBottom:8}}>
-              {s.bracket.rounds.map((r, ri) => (
-                <div key={ri} style={{minWidth:210,flex:1}}>
-                  <div style={{...lab,textAlign:"center"}}>{huRoundName(s.bracket, ri)}</div>
-                  {r.map((m, mi) => (
-                    <div key={mi} style={{...box,padding:"10px 12px",marginBottom:10}}>
-                      {[m.a, m.b].map((id, k) => (
-                        <div key={k} style={{fontSize:"clamp(14px,2vw,22px)",fontWeight:m.w && m.w === id ? 900 : 600,color:m.w ? (m.w === id ? T.green : T.mute) : T.ink,textDecoration:m.w && m.w !== id ? "line-through" : "none",padding:"2px 0"}}>{id ? nameOf(id) : (m.bye && k === 1 ? "BYE" : "-")}</div>
-                      ))}
+          <div>
+            <div style={{fontSize:isHu ? Math.round(blindPx * 0.6) : blindPx,fontWeight:900,lineHeight:1.1,marginTop:isHu ? 0 : Math.round(H * 0.012)}}>{bl.brk ? "DESCANS" : bl.sb + " / " + bl.bb}</div>
+            {!bl.brk && bl.ante > 0 && <div style={{fontSize:Math.max(12, H * 0.032),color:T.mute}}>Ante {bl.ante}</div>}
+            <div style={{fontSize:Math.max(12, H * (isHu ? 0.024 : 0.032)),color:T.mute,marginTop:4}}>
+              {nx ? (nx.brk ? "Proper: DESCANS de " + nx.mins + " min" : "Proper: " + nx.sb + " / " + nx.bb + (nx.ante > 0 ? " (ante " + nx.ante + ")" : "")) : "Ultim nivell"}
+            </div>
+            {toBreak != null && <div style={{fontSize:Math.max(12, H * 0.028),color:T.green,fontWeight:700,marginTop:2}}>Descans d'aqui a {fmt_t(toBreak)}</div>}
+          </div>
+        </div>
+
+        {isHu ? (
+          <div style={{...box,display:"flex",flexDirection:"column",minHeight:0}}>
+            <div style={{display:"flex",gap:Math.round(W * 0.03),alignItems:"baseline",flexWrap:"wrap",marginBottom:6}}>
+              <div style={lab}>{s.bracket ? "Quadre eliminatori" : "Jugadors inscrits"}</div>
+              <div style={{fontSize:Math.max(12, H * 0.03),color:T.mute}}>{total} jugadors - premis {prizes.map(p => p + " EUR").join(" / ")}</div>
+            </div>
+            {s.bracket ? (
+              <div style={{flex:1,minHeight:0,overflow:"hidden"}}>
+                <BracketView br={s.bracket} players={players} light={true} fs={Math.max(10, Math.round(Math.min(H * 0.026, W * 0.014)))} baseH={Math.max(26, Math.floor((H * 0.5) / s.bracket.rounds[0].length))} />
+                {s.bracket.third && <div style={{fontSize:Math.max(11, H * 0.026),color:T.mute,marginTop:4}}>3r lloc: {(players.find(p => p.id === s.bracket.third.a) || {}).name} - {(players.find(p => p.id === s.bracket.third.b) || {}).name}{s.bracket.third.w ? "  (guanya " + (players.find(p => p.id === s.bracket.third.w) || {}).name + ")" : ""}</div>}
+              </div>
+            ) : (
+              <div style={{fontSize:Math.max(14, H * 0.04),lineHeight:1.5}}>{players.map(p => p.name).join("  -  ") || "Encara no hi ha ningu inscrit"}</div>
+            )}
+          </div>
+        ) : (
+          <div style={{display:"grid",gap:Math.round(H * 0.016),gridTemplateColumns:"1fr",gridTemplateRows:"auto auto 1fr",minHeight:0}}>
+            <div style={{...box,borderTop:"3px solid #2563eb",borderBottom:"3px solid #2563eb",borderRadius:0}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:12}}>
+                <div><div style={lab}>Jugadors</div><div style={{fontSize:bigNum,fontWeight:900,lineHeight:1.05}}>{active}<span style={{fontSize:"0.55em",color:T.mute}}> / {total}</span></div></div>
+                <div><div style={lab}>Entrades</div><div style={{fontSize:bigNum,fontWeight:900,lineHeight:1.05}}>{money.entries}</div></div>
+                <div><div style={lab}>Recompres</div><div style={{fontSize:bigNum,fontWeight:900,lineHeight:1.05}}>{Math.max(0, money.entries - total)}</div></div>
+              </div>
+              <div style={{fontSize:Math.max(11, H * 0.024),color:T.mute,marginTop:4}}>{tables} {tables === 1 ? "taula" : "taules"}{avg ? " - stack mitja " + avg : ""} - <span style={{color:s.rebuyOpen ? T.green : T.red,fontWeight:700}}>{lateTxt}</span></div>
+              {!isSat && !s.rebuyOpen && active === money.np + 1 && <div style={{fontSize:Math.max(14, H * 0.034),fontWeight:900,color:T.gold}}>BOMBOLLA</div>}
+            </div>
+            <div style={{...box,display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+              <div style={{...lab,marginBottom:0}}>{isSat ? "Pot del satel.lit" : "Pot de premis"}</div>
+              <div style={{fontSize:bigNum,fontWeight:900,lineHeight:1.05,color:"#bfe9f7"}}>{isSat ? money.cashIn : money.net}<span style={{fontSize:"0.45em"}}> EUR</span></div>
+            </div>
+            {isSat ? (
+              <div style={box}>
+                {s.extraPot > 0 && <div style={{fontSize:Math.max(11, H * 0.024),color:T.mute}}>Inclou {s.extraPot} EUR del satel.lit</div>}
+                <div style={{fontSize:Math.max(14, H * 0.045),fontWeight:800,color:T.green}}>{tickets} {tickets === 1 ? "tiquet" : "tiquets"} pel Main Event</div>
+                <div style={{fontSize:Math.max(11, H * 0.022),color:T.mute}}>{tickets > 0 ? "Acaba quan en quedin " + tickets : "Calen 10 EUR de pot per al primer tiquet"}</div>
+              </div>
+            ) : (
+              <div style={{...box,padding:"0 " + Math.round(H * 0.026) + "px"}}>
+                <div style={{columnCount:nP > 6 ? 2 : 1,columnGap:Math.round(W * 0.02)}}>
+                  {prizes.map((p, i) => (
+                    <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:fP,fontWeight:900,lineHeight:1.45,breakInside:"avoid",borderBottom:"2px solid #1d4ed8"}}>
+                      <span>{(i + 1) + (i === 0 ? "r" : i === 1 ? "n" : i === 2 ? "r" : "e")}</span><span style={{color:T.gold}}>{p} EUR</span>
                     </div>
                   ))}
                 </div>
-              ))}
-              {s.bracket.third && (
-                <div style={{minWidth:210,flex:1}}>
-                  <div style={{...lab,textAlign:"center"}}>Partit pel 3r lloc</div>
-                  <div style={{...box,padding:"10px 12px"}}>
-                    {[s.bracket.third.a, s.bracket.third.b].map((id, k) => (
-                      <div key={k} style={{fontSize:"clamp(14px,2vw,22px)",fontWeight:s.bracket.third.w === id ? 900 : 600,color:s.bracket.third.w ? (s.bracket.third.w === id ? T.green : T.mute) : T.ink}}>{nameOf(id)}</div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:16}}>
-          <div style={{...box,gridColumn:"1 / -1",textAlign:"center"}}>
-            <div style={lab}>{bl.brk ? "Descans" : "Nivell " + bl.level + " de " + cl.blinds.filter(b => !b.brk).length}</div>
-            <div style={big}>{fmt_t(cl.timeLeft)}</div>
-            {!s.running && <div style={{fontSize:16,color:T.gold,fontWeight:800,marginTop:6}}>ATURAT</div>}
-            <div style={{fontSize:"clamp(30px,7vw,90px)",fontWeight:900,marginTop:10}}>{bl.brk ? "DESCANS" : bl.sb + " / " + bl.bb}</div>
-            {!bl.brk && bl.ante > 0 && <div style={{fontSize:"clamp(16px,2.6vw,30px)",color:T.mute}}>Ante {bl.ante}</div>}
-            <div style={{fontSize:"clamp(14px,2.2vw,26px)",color:T.mute,marginTop:8}}>
-              {nx ? (nx.brk ? "Proper: DESCANS de " + nx.mins + " min" : "Proper nivell: " + nx.sb + " / " + nx.bb + (nx.ante > 0 ? " (ante " + nx.ante + ")" : "")) : "Ultim nivell"}
-              {toBreak != null ? "   -   Descans d'aqui a " + fmt_t(toBreak) : ""}
-            </div>
+              </div>
+            )}
           </div>
-          <div style={box}>
-            <div style={lab}>Jugadors</div>
-            <div style={num2}>{active}<span style={{fontSize:"0.5em",color:T.mute}}> / {money.entries}</span></div>
-            <div style={{fontSize:14,color:T.mute,marginTop:6}}>{tables} {tables === 1 ? "taula" : "taules"}{avg ? "  -  stack mitja " + avg : ""}</div>
-            <div style={{fontSize:14,color:s.rebuyOpen ? T.green : T.red,fontWeight:700,marginTop:6}}>{lateTxt}</div>
-            {!isSat && !s.rebuyOpen && active === money.np + 1 && <div style={{marginTop:8,fontSize:18,fontWeight:900,color:T.gold}}>BOMBOLLA</div>}
-          </div>
-          <div style={box}>
-            <div style={lab}>{isSat ? "Pot del satel.lit" : "Pot de premis"}</div>
-            <div style={{...num2,color:T.gold}}>{isSat ? money.cashIn : money.net} EUR</div>
-            {s.extraPot > 0 && <div style={{fontSize:14,color:T.mute,marginTop:6}}>Inclou {s.extraPot} EUR del satel.lit</div>}
-            {isSat && <div style={{fontSize:"clamp(18px,2.6vw,30px)",fontWeight:800,marginTop:8,color:T.green}}>{tickets} {tickets === 1 ? "tiquet" : "tiquets"} pel Main Event</div>}
-            {isSat && <div style={{fontSize:14,color:T.mute,marginTop:4}}>{tickets > 0 ? "Acaba quan en quedin " + tickets : "Calen 10 EUR de pot per al primer tiquet"}</div>}
-            {!isSat && <div style={{fontSize:14,color:T.mute,marginTop:6}}>{money.entries} entrades{s.rebuyOpen ? " (provisional)" : ""}</div>}
-          </div>
-          {!isSat && (
-            <div style={box}>
-              <div style={lab}>Premis ({money.np})</div>
-              {money.prizes.map((p, i) => (
-                <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:"clamp(18px,2.8vw,32px)",fontWeight:800,padding:"3px 0",borderBottom:i < money.prizes.length - 1 ? "1px solid " + T.line : "none"}}>
-                  <span style={{color:T.mute}}>{ord[i] || (i + 1) + "e"}</span><span>{p} EUR</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {(s.killFeed || []).length > 0 && (
-            <div style={box}>
-              <div style={lab}>Ultimes eliminacions</div>
-              {(s.killFeed || []).slice(0, 5).map((k, i) => (
-                <div key={i} style={{fontSize:"clamp(14px,2vw,22px)",padding:"3px 0"}}><strong style={{color:T.red}}>{k.victim}</strong>{k.killer ? " per " + k.killer : ""}</div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Taules despres d'una eliminacio: es desfan les taules que sobren, s'equilibra i es calculen els moviments nets
+function rebalanceFull(tables, removedIds, maxT, noMerge) {
+  const ids = Array.isArray(removedIds) ? removedIds : [removedIds];
+  const before = (tables || []).map(t => ({...t, seats: t.seats.filter(s => ids.indexOf(s.id) < 0)})).filter(t => t.seats.length > 0);
+  let t = before.map(x => ({...x, seats: x.seats.slice()}));
+  const cap = maxT || 9;
+  const total = () => t.reduce((a, x) => a + x.seats.length, 0);
+  while(!noMerge && t.length > 1 && t.length > Math.ceil(total() / cap)) {
+    const small = t.reduce((a, b) => a.seats.length <= b.seats.length ? a : b);
+    const rest = t.filter(x => x.id !== small.id);
+    small.seats.forEach(sp => {
+      let target = null;
+      rest.forEach(x => { if(x.seats.length < cap && (!target || x.seats.length < target.seats.length)) target = x; });
+      if(!target) target = rest[0];
+      target.seats.push(sp);
+    });
+    t = rest;
+  }
+  let guard = 0;
+  while(t.length > 1 && guard++ < 100) {
+    let mx = t[0], mn = t[0];
+    t.forEach(x => { if(x.seats.length > mx.seats.length) mx = x; if(x.seats.length < mn.seats.length) mn = x; });
+    if(mx.seats.length - mn.seats.length <= 1) break;
+    mn.seats.push(mx.seats.pop());
+  }
+  const where = {};
+  before.forEach(x => x.seats.forEach(sp => { where[sp.id] = x.id; }));
+  const moves = [];
+  t.forEach(x => x.seats.forEach((sp, i) => {
+    if(where[sp.id] !== undefined && where[sp.id] !== x.id) moves.push({id: sp.id, name: sp.name, emoji: sp.emoji, from: where[sp.id], to: x.id, seat: i + 1});
+  }));
+  const broken = before.filter(x => !t.some(y => y.id === x.id)).map(x => x.id);
+  return {tables: t, moves: moves, broken: broken};
+}
+// Politica: durant el joc nomes es mouen 1-2 jugadors; desfer taules s'espera al descans
+const smartRebalance = (s, tables, ids) => {
+  const bl = s.blinds && s.blinds[s.curLvl];
+  const full = rebalanceFull(tables, ids, s.maxT);
+  if((bl && bl.brk) || (full.broken.length === 0 && full.moves.length <= 2)) return {...full, pending:false};
+  const light = rebalanceFull(tables, ids, s.maxT, true);
+  return {...light, pending:full.broken.length > 0 || full.moves.length > 2};
+};
+const isBreakNow = (s) => !!(s.blinds && s.blinds[s.curLvl] && s.blinds[s.curLvl].brk);
+const needMerge = (s) => {
+  if(!s || s.kind === "hu" || !s.tables) return false;
+  const act = (s.players || []).filter(p => p.active && !p.pendingR).length;
+  const nt = s.tables.filter(t => t.seats.length > 0).length;
+  return nt > 1 && nt > Math.ceil(act / (s.maxT || 9));
+};
+const PEND_TXT = " - es desfaran taules al proper descans";
+// Avis de moviments de taules (es veu a la sessio fins que l'admin diu "Entesos")
+function TableMovesCard({tm, canEdit, onClose}) {
+  return (
+    <div style={{background:C.gold+"18",border:"2px solid " + C.gold,borderRadius:14,padding:"12px 14px",marginBottom:12}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+        <div style={{fontWeight:800,fontSize:14,color:C.gold}}>🔀 Moviments de taules</div>
+        {canEdit && <button onClick={onClose} style={{background:C.gold,color:"#000",border:"none",borderRadius:8,padding:"5px 12px",cursor:"pointer",fontWeight:800,fontSize:12,fontFamily:"inherit"}}>Entesos</button>}
+      </div>
+      {tm.msg && <div style={{fontSize:12,color:C.muted2,marginBottom:6}}>{tm.msg}</div>}
+      {tm.moves.map(m => (
+        <div key={m.id} style={{fontSize:14,padding:"3px 0"}}>{m.emoji} <strong>{m.name}</strong> passa de la <strong>Taula {m.from}</strong> a la <strong style={{color:C.green}}>Taula {m.to}</strong> (seient {m.seat})</div>
+      ))}
+      {tm.broken.map(id => <div key={"b" + id} style={{fontSize:13,color:C.red,fontWeight:700,padding:"3px 0"}}>La Taula {id} es desfa</div>)}
+      {tm.moves.length === 0 && tm.broken.length === 0 && <div style={{fontSize:12,color:C.muted2}}>Sense moviments: les taules queden equilibrades.</div>}
     </div>
   );
 }
@@ -580,6 +710,7 @@ function settle(players, finalists, prizes, fmt, extras) {
   if(ex.extra) Object.keys(ex.extra).forEach(n => { if(net[n] !== undefined && ex.extra[n]) { net[n] = f2(net[n] + ex.extra[n]); earned[n] = f2((earned[n] || 0) + ex.extra[n]); } });
   if(ex.keep > 0) net["Pot comu"] = f2(ex.keep);
   if(ex.fee > 0) net["Taula de poquer"] = f2(ex.fee);
+  if(ex.trophy > 0) net["Trofeu de campio"] = f2(ex.trophy);
   const D = Object.entries(net).filter(([,v]) => v < -.01).map(([n,v]) => ({n,v})).sort((a,b) => a.v - b.v);
   const R = Object.entries(net).filter(([,v]) => v >  .01).map(([n,v]) => ({n,v})).sort((a,b) => b.v - a.v);
   const out = []; const d = D.map(x=>({...x})), r = R.map(x=>({...x})); let di=0, ri=0;
@@ -604,16 +735,24 @@ function applyCloseRebuys(s) {
   let pl = [...s.players];
   let nt = [...(s.tables || [])];
   let pos = pl.filter(p => p.active && !p.pendingR).length + pl.filter(p => p.pendingR).length;
+  const gone = [];
   pl = pl.map(p => {
     if(!p.pendingR) return p;
     const u = {...p, active:false, pendingR:false, bounty:0, finishPos:pos};
     pos--;
-    nt = rebalance(nt, p.id);
+    gone.push(p.id);
     return u;
   });
+  let tm = s.tableMoves, moveLog = s.moveLog;
+  if(gone.length > 0) {
+    const rb = smartRebalance(s, nt, gone);
+    nt = rb.tables;
+    tm = {id: Date.now(), msg: "Registre tancat: " + gone.length + (gone.length === 1 ? " jugador pendent queda eliminat" : " jugadors pendents queden eliminats") + (rb.pending ? PEND_TXT : ""), moves: rb.moves, broken: rb.broken, ts: Date.now(), dismissed: false};
+    moveLog = [tm, ...(s.moveLog || [])].slice(0, 12);
+  }
   let mystPool = s.mystPool || [];
   if(s.fmtId === "mystery") mystPool = mystEnvelopes(s.bountyPoolTotal || 0, pl.filter(p => p.active).length);
-  return {...s, players:pl, tables:nt, rebuyOpen:false, mystPool};
+  return {...s, players:pl, tables:nt, rebuyOpen:false, mystPool, tableMoves:tm, moveLog:moveLog};
 }
 
 // Fa avancar el rellotge de cegues 'elapsed' segons (compensa background / recarregues)
@@ -689,10 +828,11 @@ function PayoutsCard({rec, onToggle, canEdit}) {
       <div style={{fontSize:11,color:C.muted2,borderTop:"1px solid " + C.border,paddingTop:8,lineHeight:1.7}}>
         <div>Total a pagar: <strong>{sum}€</strong>{canEdit && left > 0 ? "  -  pendent: " + left + "€" : ""}</div>
         {(rec.damages || 0) > 0 && <div>Desperfectes (per a qui assumeix la reparacio): <strong>{rec.damages}€</strong></div>}
-        {(rec.fee || 0) > 0 && <div>Taula de poquer (40% de les recompres): <strong>{rec.fee}€</strong></div>}
+        {(rec.fee || 0) > 0 && <div>Taula de poquer: <strong>{rec.fee}€</strong></div>}
+        {(rec.trophy || 0) > 0 && <div>Trofeu de campio (es compra amb el bote): <strong>{rec.trophy}€</strong></div>}
         {(rec.keep || 0) !== 0 && <div style={{color:C.gold}}>Queda al pot: {rec.keep}€ (bounties sense cobrar)</div>}
-        <div style={{color:(sum + (rec.damages || 0) + (rec.fee || 0) + (rec.keep || 0)) === rec.potCash ? C.green : C.red}}>
-          Comprovacio: {sum + (rec.damages || 0) + (rec.fee || 0) + (rec.keep || 0)}€ de {rec.potCash}€ al pot {(sum + (rec.damages || 0) + (rec.fee || 0) + (rec.keep || 0)) === rec.potCash ? "- quadra" : "- NO quadra"}
+        <div style={{color:(sum + (rec.damages || 0) + (rec.fee || 0) + (rec.trophy || 0) + (rec.keep || 0)) === rec.potCash ? C.green : C.red}}>
+          Comprovacio: {sum + (rec.damages || 0) + (rec.fee || 0) + (rec.trophy || 0) + (rec.keep || 0)}€ de {rec.potCash}€ al pot {(sum + (rec.damages || 0) + (rec.fee || 0) + (rec.trophy || 0) + (rec.keep || 0)) === rec.potCash ? "- quadra" : "- NO quadra"}
         </div>
       </div>
       {foodRows.length > 0 && (
@@ -768,10 +908,23 @@ function Chips({opts, value, onChange, fmt: fmtFn, color}) {
   );
 }
 
-function Page({children}) {
+function readViewPref() { try { return localStorage.getItem("fpap-view") || "auto"; } catch(e) { return "auto"; } }
+// Mode ordinador: automatic a partir de 900 px d'ample, o forcat des de l'Inici (Auto / Ordinador / Mobil)
+function useWide() {
+  const [st, setSt] = useState(() => ({w: (typeof window !== "undefined" && window.innerWidth) || 480, m: readViewPref()}));
+  useEffect(() => {
+    const f = () => setSt({w: (typeof window !== "undefined" && window.innerWidth) || 480, m: readViewPref()});
+    window.addEventListener("resize", f); window.addEventListener("fpap-view", f);
+    return () => { window.removeEventListener("resize", f); window.removeEventListener("fpap-view", f); };
+  }, []);
+  return st.m === "pc" ? true : (st.m === "mobile" ? false : st.w >= 900);
+}
+function Page({children, full}) {
+  const wide = useWide();
+  const mw = wide ? (full ? 1240 : 760) : 500;
   return (
     <div style={{background:C.bg, minHeight:"100vh", color:C.text, fontFamily:"system-ui,-apple-system,sans-serif", paddingBottom:80}}>
-      <div style={{maxWidth:500, margin:"0 auto", padding:"0 16px"}}>{children}</div>
+      <div style={{maxWidth:mw, margin:"0 auto", padding: wide ? "0 28px" : "0 16px"}}>{children}</div>
     </div>
   );
 }
@@ -784,8 +937,9 @@ function BottomNav({screen, go, hasSession}) {
     {id:"players", icon:"👥", label:"Jugadors"},
     {id:"history", icon:"📊", label:"Historial"},
   ];
+  const wideNav = useWide();
   return (
-    <nav style={{position:"fixed", bottom:0, left:0, right:0, maxWidth:500, margin:"0 auto", background:C.bg1, borderTop:`1px solid ${C.border}`, display:"flex", zIndex:50}}>
+    <nav style={{position:"fixed", bottom:wideNav?10:0, left:0, right:0, maxWidth:wideNav?560:500, margin:"0 auto", background:C.bg1, border:wideNav?`1px solid ${C.border}`:"none", borderTop:`1px solid ${C.border}`, borderRadius:wideNav?14:0, display:"flex", zIndex:50}}>
       {items.map(item => {
         const a = screen === item.id;
         return (
@@ -922,7 +1076,7 @@ export default function App() {
   const [wHost, setWHost]   = useState("");
 
   // Players form
-  const [pForm, setPForm] = useState({name:"", nick:"", emoji:"😀"});
+  const [pForm, setPForm] = useState({name:"", emoji:"😀"});
   const [pEdit, setPEdit] = useState(null);
 
   // Modals
@@ -949,6 +1103,7 @@ export default function App() {
   const [regSel, setRegSel]     = useState("");
   const [regName, setRegName]   = useState("");
   const [evMsg, setEvMsg]       = useState(null);
+  const wide = useWide();
 
   // History
   const [hDetail, setHDetail] = useState(null);
@@ -1126,14 +1281,14 @@ export default function App() {
     const bountyR = bPH / buyIn;
     const lpl = lobbyPl;
     const hostPl = lpl.find(p => p.id === wHost);
-    const hostName = hostPl ? (hostPl.nick || hostPl.name) : "";
+    const hostName = hostPl ? (hostPl.name) : "";
 
     const autoBl = genBlinds(chips, lpl.length, maxT, durH*60, startH, fmt, lvlMins);
     const sig = [chips, lpl.length, maxT, durH, startH, fmt.id, lvlMins].join("|");
     const blinds = (wBlinds && wBlinds.sig === sig) ? wBlinds.list : autoBl;
     const bPool = fmt.id === "mystery" ? f2(lpl.length * bPH) : 0;
     const players = lpl.map(pl => ({
-      id:pl.id, name:pl.nick||pl.name, emoji:pl.emoji,
+      id:pl.id, name:pl.name, emoji:pl.emoji,
       active:true, rebuys:0, bounty:bPH, cashed:0, buyIn,
     }));
     const tables = drawTables(players, maxT);
@@ -1174,12 +1329,15 @@ export default function App() {
       const still = pl.filter(p => p.active && !p.pendingR).length;
       victim.active = false; victim.pendingR = false; victim.bounty = 0; victim.finishPos = still;
       pl[vi] = victim;
-      const nt = rebalance(s.tables||[], victim.id);
+      const rb = smartRebalance(s, s.tables||[], victim.id);
+      const nt = rb.tables;
+      const vTab = (s.tables||[]).find(t => t.seats.some(x => x.id === victim.id));
+      const tm = {id: Date.now(), msg: victim.emoji + " " + victim.name + " eliminat" + (vTab ? " (Taula " + vTab.id + ")" : "") + (rb.pending ? PEND_TXT : ""), moves: rb.moves, broken: rb.broken, ts: Date.now(), dismissed: false};
       const np = paidByEntries(pl.reduce((a,p) => a + 1 + (p.rebuys||0), 0));
       const nf = still<=np && !s.finalists && !(s.finalists||[]).find(f=>f.name===victim.name)
         ? [...(s.finalists||[]), {name:victim.name, pos:still}]
         : (s.finalists||[]);
-      return {...s, players:pl, tables:nt, killFeed:[entry,...s.killFeed], finalists:nf};
+      return {...s, players:pl, tables:nt, killFeed:[entry,...s.killFeed], finalists:nf, tableMoves:tm, moveLog:[tm, ...(s.moveLog||[])].slice(0, 12)};
     });
     setElimModal(null); setEnvModal(null); setConf(null);
   };
@@ -1226,7 +1384,7 @@ export default function App() {
     pb.payouts.forEach(p => { if(p.extra > 0) extraMap[p.name] = p.extra; });
     const st = settle(fp, finalists, money.prizes, fmt, {
       damages: money.dmg, foodTotal: Math.round(num(s0.foodTotal)), foodPayer: s0.foodPayer, host: s0.hostName, foodContrib: s0.foodContrib,
-      extra: extraMap, keep: pb.keep, fee: money.fee,
+      extra: extraMap, keep: pb.keep, fee: money.fee, trophy: money.trophy,
     });
     const sn = seasonOf(s0.date);
     const slot = s0.evSlot ? evSlotOf(s0.evSlot) : null;
@@ -1234,7 +1392,7 @@ export default function App() {
       id:s0.id, name:s0.name, number:s0.number, date:s0.date,
       fmtId:s0.fmtId, fmtLabel:s0.fmtLabel, fmtEmoji:s0.fmtEmoji, fmtColor:s0.fmtColor||C.gold,
       buyIn:s0.buyIn, pot:money.pot, numPlayers:fp.length,
-      entries:money.entries, np:money.np, damages:money.dmg, potNet:money.net, fee:money.fee,
+      entries:money.entries, np:money.np, damages:money.dmg, potNet:money.net, fee:money.fee, trophy:money.trophy || 0,
       host:s0.hostName || "", foodTotal:Math.round(num(s0.foodTotal)), foodPayer:s0.foodPayer || "", foodContrib:s0.foodContrib || null,
       payouts:pb.payouts, potCash:pb.potCash, keep:pb.keep, leftoverTo:s0.leftoverTo || "winner", paid:{},
       season: sn ? sn.label : "", killFeed:s0.killFeed || [],
@@ -1312,7 +1470,7 @@ export default function App() {
     let target = evN[slotId];
     if(target && target.done) { setHDetail(target.rec.id); setScreen("history"); return; }
     if(!target) target = createEvSession(slot);
-    if(slotId === "main") target = applyTickets(target, evMeta);
+    if(slotId === "main") { target = applyTickets(target, evMeta); if(target.trophy == null) target = {...target, trophy: 20}; }
     if(target.running && target.ts) { const el = Math.floor((Date.now() - target.ts) / 1000); if(el > 1) target = advanceClock(target, el).s; }
     const evN2 = {...evN, [slotId]: target};
     setEv(evN2); saveEvNow(evN2, evMeta);
@@ -1322,14 +1480,14 @@ export default function App() {
   const registerPlayer = (pp) => {
     upSess(s => {
       if(!s.rebuyOpen) return s;
-      if(s.players.find(p => p.id === pp.id || p.name === (pp.nick || pp.name))) return s;
+      if(s.players.find(p => p.id === pp.id || p.name === (pp.name))) return s;
       const np = newEvPlayer(pp, s);
       return {...s, players: [...s.players, np], tables: seatPlayer(s.tables || [], np, s.maxT || 9)};
     });
   };
   const quickRegister = () => {
     const nm = regName.trim(); if(!nm) return;
-    const pp = {id: Date.now(), name: nm, nick: nm, emoji: EMOJIS[pool.length % EMOJIS.length] || "🃏"};
+    const pp = {id: Date.now(), name: nm, emoji: EMOJIS[pool.length % EMOJIS.length] || "🃏"};
     const np2 = [...pool, pp];
     setPool(np2); curRef.current = {...curRef.current, pool: np2};
     registerPlayer(pp); setRegName("");
@@ -1395,7 +1553,7 @@ export default function App() {
     EV_SLOTS.forEach(sl => { const r = recOf(sl.id); if(r) (r.summary || []).forEach(p => { const d = day[p.name] || (day[p.name] = {name:p.name, emoji:p.emoji, spent:0, earned:0}); d.spent += (p.spent || 0); d.earned += (p.earned || 0); }); });
     const dayRows = Object.keys(day).map(k => ({...day[k], net: day[k].earned - day[k].spent})).sort((a, b) => b.net - a.net);
     return (
-      <Page>
+      <Page full>
         <div style={{padding:"22px 0 12px",display:"flex",alignItems:"center",gap:12}}>
           <button onClick={()=>go("home")} style={{background:"none",border:"none",color:C.muted2,fontSize:22,cursor:"pointer",fontFamily:"inherit"}}>←</button>
           <div style={{flex:1}}><div style={{fontSize:9,color:"#fbbf24",letterSpacing:3,fontWeight:700}}>FPAP - NADAL</div><div style={{fontSize:20,fontWeight:900}}>🎄 {EV_NAME}</div><div style={{fontSize:12,color:"#fbbf24",fontWeight:700}}>{EV_SUB}</div></div>
@@ -1406,6 +1564,7 @@ export default function App() {
             🎟 {evMeta.tickets.length} tiquets pel Main Event ({evMeta.tickets.map(t=>t.name).join(", ")}) - el pot del satel.lit ({evMeta.satPot}€) s'afegeix al pot del Main Event.
           </div>
         )}
+        <div style={wide?{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,alignItems:"start"}:{}}>
         {EV_SLOTS.map(sl=>{
           const lv = liveOf(sl.id); const rc = recOf(sl.id);
           return (
@@ -1426,6 +1585,7 @@ export default function App() {
             </div>
           );
         })}
+        </div>
         {dayRows.length>0&&(
           <Card>
             <Label>Resum del dia (torneigs acabats)</Label>
@@ -1446,7 +1606,7 @@ export default function App() {
   if(screen === "home") {
     const rank = getRank(); const last = history[0];
     return (
-      <Page>
+      <Page full>
         {showLogin && (
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.92)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:999,padding:20}}>
             <div style={{...S.card,border:`1px solid ${C.gold}`,maxWidth:340,width:"100%",borderRadius:18,padding:28}}>
@@ -1542,6 +1702,12 @@ export default function App() {
           <div style={{flex:1}}><div style={{fontWeight:700,fontSize:14}}>Estatuts i reglament</div><div style={{fontSize:11,color:C.muted2}}>{seasonOf(new Date().toISOString().slice(0,10)).label}</div></div>
           <span style={{color:C.muted}}>→</span>
         </div>
+        <div style={{display:"flex",alignItems:"center",gap:6,marginTop:12,justifyContent:"center"}}>
+          <span style={{fontSize:11,color:C.muted}}>Vista:</span>
+          {[["auto","Auto"],["pc","Ordinador"],["mobile","Mobil"]].map(([v,l])=>(
+            <button key={v} onClick={()=>{try{localStorage.setItem("fpap-view",v);}catch(e){} window.dispatchEvent(new Event("fpap-view"));}} style={{padding:"5px 10px",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontSize:11,fontWeight:700,background:readViewPref()===v?C.gold:C.bg2,color:readViewPref()===v?C.bg:C.muted2,border:"1px solid "+(readViewPref()===v?C.gold:C.border)}}>{l}</button>
+          ))}
+        </div>
         <BottomNav screen={screen} go={go} hasSession={!!session} />
       </Page>
     );
@@ -1631,8 +1797,8 @@ export default function App() {
                     <div style={{width:21,height:21,borderRadius:5,background:chk?C.gold:"transparent",border:`2px solid ${chk?C.gold:C.muted}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{chk&&<span style={{color:C.bg,fontSize:12,fontWeight:900}}>✓</span>}</div>
                     <span style={{fontSize:22}}>{pl.emoji}</span>
                     <div style={{flex:1}}>
-                      <div style={{fontWeight:700,color:chk?C.text:C.muted2,fontSize:14}}>{pl.nick||pl.name}</div>
-                      {pl.nick && <div style={{fontSize:10,color:C.muted}}>{pl.name}</div>}
+                      <div style={{fontWeight:700,color:chk?C.text:C.muted2,fontSize:14}}>{pl.name}</div>
+                      
                     </div>
                   </button>
                 );
@@ -1645,7 +1811,7 @@ export default function App() {
                 <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
                   <button onClick={()=>setWHost("")} style={{padding:"7px 12px",borderRadius:9,cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:700,background:wHost===""?C.gold:C.bg2,color:wHost===""?C.bg:C.muted2,border:`1px solid ${wHost===""?C.gold:C.border}`}}>Cap</button>
                   {lobbyPl.map(pl => (
-                    <button key={pl.id} onClick={()=>setWHost(pl.id)} style={{padding:"7px 12px",borderRadius:9,cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:700,background:wHost===pl.id?C.gold:C.bg2,color:wHost===pl.id?C.bg:C.muted2,border:`1px solid ${wHost===pl.id?C.gold:C.border}`}}>{pl.emoji} {pl.nick||pl.name}</button>
+                    <button key={pl.id} onClick={()=>setWHost(pl.id)} style={{padding:"7px 12px",borderRadius:9,cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:700,background:wHost===pl.id?C.gold:C.bg2,color:wHost===pl.id?C.bg:C.muted2,border:`1px solid ${wHost===pl.id?C.gold:C.border}`}}>{pl.emoji} {pl.name}</button>
                   ))}
                 </div>
               </Card>
@@ -1740,8 +1906,7 @@ export default function App() {
           <Label>{pEdit!=null?"Editar":"Nou jugador"}</Label>
           <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>{EMOJIS.map(e=><button key={e} onClick={()=>setPForm(p=>({...p,emoji:e}))} style={{fontSize:20,background:pForm.emoji===e?C.gold+"22":"transparent",border:`2px solid ${pForm.emoji===e?C.gold:C.border}`,borderRadius:8,padding:"3px 5px",cursor:"pointer",fontFamily:"inherit"}}>{e}</button>)}</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:10}}>
-            <Field value={pForm.name} onChange={v=>setPForm(p=>({...p,name:v}))} placeholder="Nom complet" />
-            <Field value={pForm.nick} onChange={v=>setPForm(p=>({...p,nick:v}))} placeholder="Apodo" />
+            <Field value={pForm.name} onChange={v=>setPForm(p=>({...p,name:v}))} placeholder="Nom" />
           </div>
           <div style={{display:"flex",gap:8}}>
             <Btn onClick={savePl} gold full small>{pEdit!=null?"Guardar":"+ Afegir"}</Btn>
@@ -1755,10 +1920,10 @@ export default function App() {
             <div key={pl.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderBottom:i<pool.length-1?`1px solid ${C.border}`:"none"}}>
               <span style={{fontSize:24}}>{pl.emoji}</span>
               <div style={{flex:1}}>
-                <div style={{fontWeight:700,fontSize:14}}>{pl.nick||pl.name}</div>
-                {pl.nick && <div style={{fontSize:11,color:C.muted2}}>{pl.name}</div>}
+                <div style={{fontWeight:700,fontSize:14}}>{pl.name}</div>
+                
               </div>
-              <button onClick={()=>{setPForm({name:pl.name,nick:pl.nick||"",emoji:pl.emoji});setPEdit(pl.id);}} style={{background:"none",border:`1px solid ${C.border}`,color:C.muted2,borderRadius:6,padding:"4px 8px",cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>✏️</button>
+              <button onClick={()=>{setPForm({name:pl.name,emoji:pl.emoji});setPEdit(pl.id);}} style={{background:"none",border:`1px solid ${C.border}`,color:C.muted2,borderRadius:6,padding:"4px 8px",cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>✏️</button>
               <button onClick={()=>delPl(pl.id)} style={{background:"none",border:"none",color:C.red,cursor:"pointer",fontSize:18,fontFamily:"inherit"}}>✕</button>
             </div>
           ))}
@@ -1887,6 +2052,7 @@ export default function App() {
     const {fmt,pot,np,prizes,money,entries,active,pendingR,bl,nextBl,pct,totalBC,mystPool} = SC;
     const foodSel = session.foodContrib || session.players.filter(p=>p.name!==session.hostName).map(p=>p.name);
     const foodN = foodSel.filter(n=>n!==session.hostName).length;
+    const tableLabel = id => { const tt = (session.tables||[]).find(x=>x.seats.some(sp=>sp.id===id)); return tt ? tt.id : null; };
     if(session.kind === "hu") {
       const br = session.bracket;
       const nameOf = id => { const p = session.players.find(x => x.id === id); return p ? p.name : "-"; };
@@ -1927,7 +2093,7 @@ export default function App() {
               <div style={{display:"flex",gap:8,marginBottom:8}}>
                 <select value={regSel} onChange={e=>setRegSel(e.target.value)} style={{...S.input,flex:1}}>
                   <option value="">Escull jugador...</option>
-                  {pool.filter(pp=>!session.players.find(p=>p.id===pp.id)).map(pp=><option key={pp.id} value={pp.id}>{pp.emoji} {pp.nick||pp.name}</option>)}
+                  {pool.filter(pp=>!session.players.find(p=>p.id===pp.id)).map(pp=><option key={pp.id} value={pp.id}>{pp.emoji} {pp.name}</option>)}
                 </select>
                 <Btn small gold onClick={()=>{const pp=pool.find(x=>String(x.id)===String(regSel)); if(pp){registerPlayer(pp);setRegSel("");}}}>Inscriure</Btn>
               </div>
@@ -1949,23 +2115,12 @@ export default function App() {
               {isAdmin&&<div style={{marginTop:10}}><Btn gold full disabled={session.players.length<4} onClick={huDraw}>🎲 Sortejar quadre i tancar inscripcio</Btn><div style={{fontSize:10,color:C.muted,marginTop:6,textAlign:"center"}}>Minim 4 jugadors. Si no son potencia de 2, els byes es sortegen.</div></div>}
             </Card>
           )}
-          {br&&br.rounds.map((r,ri)=>(
-            <Card key={ri} style={{opacity:ri<curR?.6:1}}>
-              <Label>{huRoundName(br, ri)}</Label>
-              {r.map((m,mi)=>(
-                <div key={mi} style={{background:C.bg2,borderRadius:10,padding:"8px 12px",marginBottom:8}}>
-                  {[m.a, m.b].map((id,k)=>(
-                    <div key={k} style={{display:"flex",alignItems:"center",gap:8,padding:"4px 0"}}>
-                      <span style={{fontSize:18}}>{id?emojiOf(id):"-"}</span>
-                      <span style={{flex:1,fontWeight:m.w&&m.w===id?800:600,color:m.w?(m.w===id?C.green:C.muted):C.text,textDecoration:m.w&&m.w!==id?"line-through":"none"}}>{id?nameOf(id):(m.bye&&k===1?"BYE":"pendent")}</span>
-                      {isAdmin&&id&&m.a&&m.b&&!m.w&&<Btn small gold onClick={()=>huWin(ri,mi,id)}>Guanya</Btn>}
-                      {isAdmin&&id&&m.w===id&&!m.bye&&<button onClick={()=>huWin(ri,mi,null)} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:11,fontFamily:"inherit"}}>desfer</button>}
-                    </div>
-                  ))}
-                </div>
-              ))}
+          {br&&(
+            <Card>
+              <Label>Quadre eliminatori</Label>
+              <BracketView br={br} players={session.players} baseH={wide?80:76} fs={13} canEdit={isAdmin} onWin={huWin} />
             </Card>
-          ))}
+          )}
           {br&&br.third&&(
             <Card>
               <Label>Partit pel 3r lloc</Label>
@@ -1988,11 +2143,14 @@ export default function App() {
     }
 
     const timerRed = session.timeLeft < 60;
-    const TABS = [["table","🃏"],["tables","🪑"],["elims","💀"],["kills","🔪"],["blinds","👁"],["timer","⏱"]];
+    const TABS = session.evSlot
+      ? [["table","🃏"],["tables","🪑"],["blinds","👁"],["timer","⏱"]]
+      : [["table","🃏"],["tables","🪑"],["elims","💀"],["kills","🔪"],["blinds","👁"],["timer","⏱"]];
+    const rtab = (wide && tab==="table") ? "tables" : tab;
     const needsEnv = active.length===1 && fmt.id==="mystery" && mystPool.length>0;
 
     return (
-      <Page>
+      <Page full>
         {clockNote&&<div style={{background:C.gold+"22",border:"1px solid "+C.gold,borderRadius:10,padding:"8px 12px",margin:"8px 0",fontSize:12,color:C.gold,fontWeight:700}}>🕒 {clockNote}</div>}
         <div style={{padding:"18px 0 10px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div>
@@ -2015,12 +2173,20 @@ export default function App() {
           })}
         </div>
 
-        {tab==="table" && (
+        {needMerge(session) && <div style={{background:C.gold+"18",border:"2px solid " + C.gold,borderRadius:14,padding:"10px 14px",marginBottom:12,fontSize:13}}>
+          <div style={{fontWeight:800,color:C.gold}}>{isBreakNow(session) ? "Descans: es poden desfer taules" : "Taules a refer al proper descans"}</div>
+          <div style={{color:C.muted2,fontSize:12,margin:"4px 0"}}>Ara hi ha {(session.tables||[]).filter(t=>t.seats.length>0).length} taules per {session.players.filter(p=>p.active&&!p.pendingR).length} jugadors vius.</div>
+          {isAdmin && isBreakNow(session) && <button onClick={()=>upSess(s=>{const rb=rebalanceFull(s.tables||[],[],s.maxT);const tm={id:Date.now(),msg:"Descans: es refan les taules",moves:rb.moves,broken:rb.broken,ts:Date.now(),dismissed:false};return {...s,tables:rb.tables,tableMoves:tm,moveLog:[tm,...(s.moveLog||[])].slice(0,12)};})} style={{background:C.gold,color:"#000",border:"none",borderRadius:8,padding:"6px 14px",cursor:"pointer",fontWeight:800,fontSize:12,fontFamily:"inherit"}}>Refer taules ara</button>}
+        </div>}
+        {session.tableMoves && !session.tableMoves.dismissed && <TableMovesCard tm={session.tableMoves} canEdit={isAdmin} onClose={()=>upSess(s=>({...s,tableMoves:{...s.tableMoves,dismissed:true}}))} />}
+        <div style={wide?{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24,alignItems:"start"}:{}}>
+        <div>
+        {(tab==="table"||wide) && (
           <div>
             <div style={{background:C.bg2,border:`1px solid ${C.goldD}`,borderRadius:16,padding:16,marginBottom:12,textAlign:"center"}}>
               <div style={{fontSize:9,color:C.gold,letterSpacing:2,marginBottom:4}}>{session.kind==="sat"?"POT DEL SATEL.LIT":"POT  -  "+np+" "+(np===1?"PREMI":"PREMIS")+(session.rebuyOpen?" (PROVISIONAL)":"")}</div>
               <div style={{fontSize:38,fontWeight:900,color:C.gold}}>{session.kind==="sat"?money.cashIn:money.net}€</div>
-              <div style={{fontSize:10,color:C.muted2,marginTop:2}}>{entries} entrades{money.dmg>0?"  -  desperfectes -"+money.dmg+"€":""}{session.rebuyOpen?"  -  les places es fixen en tancar recompres":""}</div>
+              <div style={{fontSize:10,color:C.muted2,marginTop:2}}>{entries} entrades{money.dmg>0?"  -  desperfectes -"+money.dmg+"€":""}{money.trophy>0?"  -  trofeu campio -"+money.trophy+"€":""}{session.rebuyOpen?"  -  les places es fixen en tancar recompres":""}</div>
               <div style={{display:"flex",justifyContent:"center",gap:16,marginTop:10}}>
                 {session.kind!=="sat"&&prizes.map((p,i)=><div key={i} style={{textAlign:"center"}}><div style={{fontSize:18}}>{"🥇🥈🥉"[i]||`${i+1}e`}</div><div style={{fontWeight:700,color:MCOL[i]||C.muted,fontSize:14}}>{p}€</div></div>)}
               </div>
@@ -2086,7 +2252,7 @@ export default function App() {
                 <div style={{display:"flex",gap:8,marginBottom:8}}>
                   <select value={regSel} onChange={e=>setRegSel(e.target.value)} style={{...S.input,flex:1}}>
                     <option value="">Escull jugador...</option>
-                    {pool.filter(pp=>!session.players.find(p=>p.id===pp.id)).map(pp=><option key={pp.id} value={pp.id}>{pp.emoji} {pp.nick||pp.name}</option>)}
+                    {pool.filter(pp=>!session.players.find(p=>p.id===pp.id)).map(pp=><option key={pp.id} value={pp.id}>{pp.emoji} {pp.name}</option>)}
                   </select>
                   <Btn small gold onClick={()=>{const pp=pool.find(x=>String(x.id)===String(regSel)); if(pp){registerPlayer(pp);setRegSel("");}}}>Inscriure</Btn>
                 </div>
@@ -2148,7 +2314,7 @@ export default function App() {
               <div key={i} style={{background:C.bg1,border:`1px solid ${C.border}`,borderRadius:12,padding:"11px 13px",display:"flex",alignItems:"center",gap:10,marginBottom:7}}>
                 <span style={{fontSize:26,flexShrink:0}}>{p.emoji}</span>
                 <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontWeight:700,fontSize:14}}>{p.name}</div>
+                  <div style={{fontWeight:700,fontSize:14}}>{p.name}{(session.tables||[]).length>1&&tableLabel(p.id)!=null&&<span style={{marginLeft:6,fontSize:10,color:C.gold,fontWeight:700}}>T{tableLabel(p.id)}</span>}</div>
                   {fmt.bounty && <div style={{fontSize:11,color:fc,marginTop:1}}>
                     {fmt.id==="bounty"&&`💀 ${f2(p.bounty||0)}€`}
                     {fmt.id==="mystery"&&`🎭 ${f2(p.bounty||0)}€`}
@@ -2165,7 +2331,19 @@ export default function App() {
                 {isAdmin && <button onClick={()=>setConf({vi:i})} style={{background:C.red+"22",color:C.red,border:`1px solid ${C.red}44`,borderRadius:8,padding:"6px 10px",fontWeight:700,cursor:"pointer",fontSize:12,flexShrink:0,fontFamily:"inherit"}}>✕</button>}
               </div>
             ))}
-            {session.players.filter(p=>!p.active&&!p.pendingR).length>0 && (
+            {session.evSlot && session.rebuyOpen && pendingR.length>0 && (
+              <div style={{marginBottom:14}}>
+                <Label>Pendents de recompra</Label>
+                {pendingR.map(p=>{ const pi = session.players.findIndex(pl=>pl.id===p.id); return (
+                  <div key={p.id} style={{background:C.bg2,border:`2px dashed ${C.gold}66`,borderRadius:12,padding:"10px 14px",display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
+                    <span style={{fontSize:22,opacity:.7}}>{p.emoji}</span>
+                    <div style={{flex:1,fontWeight:700,color:C.muted2}}>{p.name}</div>
+                    {isAdmin&&<Btn small gold onClick={()=>doRebuy(pi)}>♻ Recompra</Btn>}
+                  </div>
+                ); })}
+              </div>
+            )}
+            {!session.evSlot && session.players.filter(p=>!p.active&&!p.pendingR).length>0 && (
               <div style={{marginBottom:14}}>
                 <Label>Eliminats</Label>
                 {session.players.filter(p=>!p.active&&!p.pendingR).sort((a,b)=>(a.finishPos||999)-(b.finishPos||999)).map((p,i)=>{
@@ -2187,8 +2365,22 @@ export default function App() {
           </div>
         )}
 
-        {tab==="tables" && (
+        </div>
+        <div>
+        {rtab==="tables" && (
           <div>
+            {(session.moveLog||[]).length>0 && (
+              <Card>
+                <Label>Historial de moviments de taules</Label>
+                {(session.moveLog||[]).map(m=>(
+                  <div key={m.id} style={{fontSize:11,color:C.muted2,padding:"4px 0",borderBottom:"1px solid "+C.border}}>
+                    <div style={{fontWeight:700,color:C.text}}>{m.msg}</div>
+                    {m.moves.map(x=><div key={x.id}>{x.emoji} {x.name}: Taula {x.from} {"->"} Taula {x.to} (seient {x.seat})</div>)}
+                    {m.broken.map(id=><div key={"b"+id} style={{color:C.red}}>Taula {id} desfeta</div>)}
+                  </div>
+                ))}
+              </Card>
+            )}
             {/* Mystery Bounty: pool de sobres */}
             {fmt.id==="mystery" && (
               <Card style={{border:`1px solid ${C.purple}55`,marginBottom:12}}>
@@ -2263,7 +2455,7 @@ export default function App() {
           </div>
         )}
 
-        {tab==="elims" && (
+        {rtab==="elims" && (
           <div>
             {pendingR.length===0&&!session.rebuyOpen&&<div style={{color:C.muted2,textAlign:"center",padding:40}}><div style={{fontSize:40,marginBottom:10}}>✅</div>Cap eliminat pendent</div>}
             {session.rebuyOpen&&pendingR.length>0&&(
@@ -2291,7 +2483,7 @@ export default function App() {
           </div>
         )}
 
-        {tab==="kills" && (
+        {rtab==="kills" && (
           <div>
             <Label>Kill Feed ({(session.killFeed||[]).length})</Label>
             {(session.killFeed||[]).length===0&&<div style={{color:C.muted2,textAlign:"center",padding:40}}>Cap eliminacio</div>}
@@ -2303,7 +2495,7 @@ export default function App() {
           </div>
         )}
 
-        {tab==="blinds" && (
+        {rtab==="blinds" && (
           <div>
             <div style={{background:C.bg2,border:`1px solid ${C.goldD}`,borderRadius:16,padding:16,textAlign:"center",marginBottom:14}}>
               <div style={{fontSize:9,color:C.gold,letterSpacing:2,marginBottom:4}}>{bl.brk?"DESCANS":"NIV."+bl.level}  -  {bl.time}  -  {bl.mins}min</div>
@@ -2320,7 +2512,7 @@ export default function App() {
           </div>
         )}
 
-        {tab==="timer" && (
+        {rtab==="timer" && (
           <div style={{textAlign:"center"}}>
             <div style={{position:"relative",width:220,height:220,margin:"0 auto 24px"}}>
               <svg width="220" height="220" style={{transform:"rotate(-90deg)"}}>
@@ -2342,8 +2534,11 @@ export default function App() {
           </div>
         )}
 
+        </div>
+        </div>
+
         {/* Modals */}
-        {confirModal!=null&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:110,padding:20}}><div style={{...S.card,border:`1px solid ${C.red}`,maxWidth:340,width:"100%",borderRadius:20,padding:28,textAlign:"center"}}><div style={{fontSize:42,marginBottom:8}}>⚠️</div><div style={{fontWeight:800,fontSize:17,marginBottom:8}}>Eliminar {session.players[confirModal.vi]?session.players[confirModal.vi].emoji+" "+session.players[confirModal.vi].name:""}?</div><div style={{color:C.muted2,fontSize:13,marginBottom:24}}>{session.rebuyOpen?"Pot fer recompra fins al freeze.":"Eliminacio permanent."}</div><div style={{display:"flex",gap:10}}><Btn full onClick={()=>setConf(null)}>Cancel - lar</Btn><Btn full danger onClick={()=>{setElimModal({vi:confirModal.vi});setConf(null);}}>Confirmar</Btn></div></div></div>}
+        {confirModal!=null&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:110,padding:20}}><div style={{...S.card,border:`1px solid ${C.red}`,maxWidth:340,width:"100%",borderRadius:20,padding:28,textAlign:"center"}}><div style={{fontSize:42,marginBottom:8}}>⚠️</div><div style={{fontWeight:800,fontSize:17,marginBottom:8}}>Eliminar {session.players[confirModal.vi]?session.players[confirModal.vi].emoji+" "+session.players[confirModal.vi].name:""}?</div><div style={{color:C.muted2,fontSize:13,marginBottom:24}}>{session.rebuyOpen?"Pot fer recompra fins al freeze.":"Eliminacio permanent."}</div><div style={{display:"flex",gap:10}}><Btn full onClick={()=>setConf(null)}>Cancel - lar</Btn><Btn full danger onClick={()=>{ if(session.evSlot) { doElim(confirModal.vi, null, null); } else { setElimModal({vi:confirModal.vi}); setConf(null); } }}>Confirmar</Btn></div></div></div>}
         {elimModal!=null&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.92)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:100,padding:16}}><div style={{background:C.bg1,border:`1px solid ${fc}`,borderRadius:20,padding:24,width:"100%",maxWidth:480}}><div style={{fontWeight:800,fontSize:17,marginBottom:4,color:fc}}>{fmt.emoji} Eliminacio</div><div style={{fontSize:14,marginBottom:10}}><span style={{color:C.red,fontWeight:700}}>{session.players[elimModal.vi]?session.players[elimModal.vi].emoji+" "+session.players[elimModal.vi].name:""}</span><span style={{color:C.muted2}}> — qui l'ha matat?</span></div><div style={{display:"flex",flexDirection:"column",gap:7,maxHeight:280,overflowY:"auto"}}>{session.players.map((p,i)=>{if(!p.active||i===elimModal.vi)return null;return(<button key={i} onClick={()=>{if(fmt.id==="mystery"&&!session.rebuyOpen){setEnvModal({ki:i,vi:elimModal.vi});setElimModal(null);}else doElim(elimModal.vi,i,undefined);}} style={{display:"flex",alignItems:"center",gap:12,background:C.bg2,border:`1px solid ${C.border}`,color:C.text,borderRadius:12,padding:"12px 14px",fontWeight:700,cursor:"pointer",fontSize:14,textAlign:"left",fontFamily:"inherit"}}><span style={{fontSize:22}}>{p.emoji}</span><span style={{flex:1}}>{p.name}</span>{fmt.bounty&&<Badge label={`🎯${f2(p.bounty||0)}€`} color={fc}/>}</button>);})}</div><div style={{display:"flex",gap:8,marginTop:12}}><button onClick={()=>doElim(elimModal.vi,null,undefined)} style={{flex:1,background:C.bg2,color:C.muted2,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 0",cursor:"pointer",fontWeight:600,fontSize:13,fontFamily:"inherit"}}>Sense killer</button><button onClick={()=>setElimModal(null)} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:13,padding:"10px 14px",fontFamily:"inherit"}}>Cancel</button></div></div></div>}
         {envModal!=null&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.96)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:20}}><div style={{background:"#1a0a2e",border:`2px solid ${C.purple}`,borderRadius:20,padding:28,maxWidth:420,width:"100%"}}><EnvPicker envelopes={mystPool.length>0?mystPool:[1,2,3]} killer={session.players[envModal.ki]?session.players[envModal.ki].emoji+" "+session.players[envModal.ki].name:""} victim={session.players[envModal.vi]?session.players[envModal.vi].emoji+" "+session.players[envModal.vi].name:""} onPick={onEnvPick}/><button onClick={()=>setEnvModal(null)} style={{marginTop:16,width:"100%",background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>Cancel - lar</button></div></div>}
 
@@ -2580,7 +2775,7 @@ export default function App() {
       {t:"6.4 Showdown", x:"Al showdown cal ensenyar obligatoriament les dues cartes per reclamar el pot."},
       {t:"6.5 All-in", x:"Davant d'un all-in, l'ultim a actuar no pot ensenyar cartes abans de decidir. Si les ensenya abans d'anunciar el call, s'enten que fa fold."},
     ];
-    const rows = [["1 a 7 entrades",1],["8 a 14 entrades",2],["15 a 22 entrades",3],["23 a 30 entrades",4],["31 o mes entrades",5]];
+    const rows = [["1 a 7 entrades",1],["8 a 14 entrades",2],["15 a 22 entrades",3],["23 a 30 entrades",4],["31 a 39 entrades",5],["40 a 49 entrades",6],["50 a 59 entrades",7],["60 a 69 entrades",8],["70 a 79 entrades",9],["80 a 89 entrades",10],["90 a 99 entrades",11],["100 o mes entrades",12]];
     return (
       <Page>
         <div style={{padding:"22px 0 14px",display:"flex",alignItems:"center",gap:12}}>
@@ -2591,12 +2786,13 @@ export default function App() {
           <Label>5. Estructura de premis (ITM)</Label>
           <div style={{fontSize:11,color:C.muted2,marginBottom:10}}>Les places premiades es fixen en tancar les recompres, segons el total d'entrades (buy-ins + recompres).</div>
           {rows.map(([lb,n])=>(
-            <div key={n} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderBottom:`1px solid ${C.border}`,fontSize:12}}>
-              <span style={{width:112,color:C.muted2}}>{lb}</span>
-              <span style={{width:60,fontWeight:700}}>{n} {n===1?"premi":"premis"}</span>
-              <span style={{flex:1,color:C.gold,fontWeight:700,textAlign:"right"}}>{SPLITS[n].map(x=>Math.round(x*100)+"%").join(" / ")}</span>
+            <div key={n} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"2px 8px",padding:"6px 0",borderBottom:`1px solid ${C.border}`,fontSize:12}}>
+              <span style={{width:118,color:C.muted2}}>{lb}</span>
+              <span style={{width:64,fontWeight:700}}>{n} {n===1?"premi":"premis"}</span>
+              <span style={{flex:1,minWidth:200,color:C.gold,fontWeight:700,textAlign:"right",fontSize:11}}>{SPLITS[n].map(x=>Math.round(x*100)+"%").join(" / ")}</span>
             </div>
           ))}
+          <div style={{fontSize:11,color:C.muted2,marginTop:10}}>Si el calcul genera centims, els imports s'arrodoneixen a l'euro i la diferencia s'ajusta al premi del primer classificat. Aixo val tambe per al Main Event.</div>          ))}
         </Card>
         {arts.map(a=>(
           <Card key={a.t}>

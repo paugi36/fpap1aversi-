@@ -1,45 +1,13 @@
-# FPAP Poker 🃏
+# FPAP Poker
 
-## Configuració Supabase (pas a pas)
+App de gestio de torneigs de poquer (Normal, Bounty, Mystery Bounty i Main Event II).
+Les dades es guarden al navegador (localStorage). Sense base de dades ni variables d'entorn.
 
-### 1. Crea el projecte
-- supabase.com → "New project" → dona-li un nom
+## Executar en local
+    npm install
+    npm run dev
 
-### 2. Executa l'esquema SQL
-- Dashboard → **SQL Editor** → "New query"
-- Enganxa el contingut de `supabase-schema.sql` → **Run**
-
-### 3. ⚠️ IMPORTANT — Configura les variables d'entorn a Vercel
-- Dashboard Supabase → **Settings → API**
-- Copia **Project URL** → `VITE_SUPABASE_URL`
-- Copia **anon / public** key → `VITE_SUPABASE_ANON_KEY`
-- A Vercel → Settings → Environment Variables → afegeix les dues
-- **Redeploy** (Deployments → els tres punts → Redeploy)
-
-### 4. Com verificar que funciona
-Obre la consola del navegador (F12 → Console):
-- Has de veure `[FPAP] Mode Supabase activat`
-- Quan guardis dades: `[FPAP] Saved OK`
-- Quan un altre dispositiu canvia dades: `[FPAP] Applying remote update`
-
-Si veus errors, comprova que les variables d'entorn a Vercel són correctes.
-
-### 5. Login admin
-- Clica 🔐 Admin
-- Usuari: `admin` · Contrasenya: `fpap2025`
-
-## Com funciona la sincronització
-L'app fa polling a Supabase cada 2 segons. Quan un dispositiu guarda dades,
-els altres les veuen en menys de 2 segons automàticament.
-
-## Prova local (sense Supabase)
-```
-VITE_LOCAL_MODE=true npm run dev
-```
-
-## Desplegament
-```bash
-npm install
-npm run build
-# Puja dist/ a Vercel o connecta el repo GitHub
-```
+## Desplegar a Vercel
+1. Puja el projecte a GitHub (l'arrel del repositori ha de ser aquesta carpeta: package.json al nivell superior).
+2. A Vercel: Add New > Project > importa el repositori. Framework: Vite (es detecta sol). Build: `npm run build`, Output: `dist`.
+3. Deploy. No cal cap variable d'entorn.
